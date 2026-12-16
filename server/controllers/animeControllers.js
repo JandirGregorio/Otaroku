@@ -52,14 +52,26 @@ module.exports.updateAnimeEntry = async (req, res, next) => {
       return res.status(403).send({ error: 'Not authorized.' });
     }
 
-    const normalizedStatus = status ? status.toLowerCase() : undefined;
-    const parsedRating = rating ? parseInt(rating) : null;
-    const parsedSeason = season ? parseInt(season) : null;
-    const parsedEpisode = episode ? parseInt(episode) : null;
+    // Only fields the client actually sent are updated; absent fields stay as-is.
+    // An empty value for rating/season/episode/notes clears it (NULL).
+    const updates = {};
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim()) {
+        return res.status(400).send({ error: 'Title cannot be empty.' });
+      }
+      updates.title = title;
+    }
+    if (status !== undefined) {
+      if (!status) return res.status(400).send({ error: 'Invalid status value.' });
+      updates.status = status.toLowerCase();
+    }
+    const toIntOrNull = (value) => (value === '' || value === null ? null : parseInt(value));
+    if (rating !== undefined) updates.rating = toIntOrNull(rating);
+    if (season !== undefined) updates.season = toIntOrNull(season);
+    if (episode !== undefined) updates.episode = toIntOrNull(episode);
+    if (notes !== undefined) updates.notes = notes === '' ? null : notes;
 
-    const updatedAnimeEntry = await animeModel.update(entry_id, {
-      title, status: normalizedStatus, rating: parsedRating, season: parsedSeason, episode: parsedEpisode, notes
-    });
+    const updatedAnimeEntry = await animeModel.update(entry_id, updates);
     res.send(updatedAnimeEntry);
   } catch (err) {
     if (err.code === '23514') {

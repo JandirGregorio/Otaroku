@@ -22,20 +22,17 @@ module.exports.create = async (title, status, rating, season, episode, notes, us
   return rows[0];
 };
 
-// Updates title, status, rating, and notes for an anime entry. Returns the updated row.
-module.exports.update = async (entry_id, { title, status, season, episode, rating, notes }) => {
-  const query = `
-                UPDATE anime_entries
-                SET 
-                  title   = COALESCE($1, title),
-                  status  = COALESCE($2, status),
-                  rating  = COALESCE($3, rating),
-                  season  = COALESCE($4, season),
-                  episode = COALESCE($5, episode),
-                  notes   = COALESCE($6, notes)
-                WHERE entry_id = $7
-                RETURNING *`;
-  const { rows } = await pool.query(query, [title, status, rating, season, episode, notes, entry_id]);
+const UPDATABLE_COLUMNS = ['title', 'status', 'rating', 'season', 'episode', 'notes'];
+
+// undefined = leave. unchanged, null = clear
+module.exports.update = async (entry_id, updates) => {
+  const columns = UPDATABLE_COLUMNS.filter((col) => updates[col] !== undefined);
+  if (columns.length === 0) return module.exports.find(entry_id);
+
+  const setClause = columns.map((col, i) => `${col} = $${i + 1}`).join(', ');
+  const values = columns.map((col) => updates[col]);
+  const query = `UPDATE anime_entries SET ${setClause} WHERE entry_id = $${columns.length + 1} RETURNING *`;
+  const { rows } = await pool.query(query, [...values, entry_id]);
   return rows[0];
 };
 
